@@ -1,7 +1,7 @@
 // All sounds run on a single audio clock. The recorded deck hits and wheel
 // bed are embedded as 24 kHz PCM so the first push needs no network/decode.
 export function sound(options){
- let ctx,master,noise,wheels,wind,steel,skid,bank={},step=0
+ let ctx,master,noise,wheels,wind,steel,skid,bank={},step=0,beat=0,next=0
  const jitter=()=>.94+.12*Math.random()
  function sample(name){
   const str=atob(document.getElementById(name+'.pcm').textContent)
@@ -77,14 +77,39 @@ export function sound(options){
   }else if(event==='grind'){
    hit(bank.pop,.46,1.4,3900,.24)
    hit(noise,.24,1,2400,.17,0,'bandpass')
+  }else if(event==='rush'){
+   for(const [i,f] of [330,440,554,880].entries())thump(ctx.currentTime+i*.07,f,f*1.5,.12,.3,'square')
+  }else if(event==='stumble'){
+   hit(bank.land,.46,.9,2200,.22)
+   hit(noise,.18,1,1500,.3,.03,'bandpass')
   }else if(event==='bail'){
    hit(bank.land,.86,.75,3100,.48)
    hit(bank.pop,.54,.86,4900,.24,.21)
    hit(bank.land,.31,1.06,2600,.38,.38)
   }
  }
+ function thump(t,from,to,level,length,type='sine'){
+  const src=ctx.createOscillator(),g=ctx.createGain()
+  src.type=type;src.frequency.setValueAtTime(from,t);src.frequency.exponentialRampToValueAtTime(to,t+length)
+  g.gain.setValueAtTime(level,t);g.gain.exponentialRampToValueAtTime(.0001,t+length)
+  src.connect(g).connect(master);src.start(t);src.stop(t+length+.01)
+ }
+ // The Rush beat: eighth notes at 132 bpm, scheduled just ahead of the clock.
+ function music(){
+  if(next<ctx.currentTime){next=ctx.currentTime+.02;beat=0}
+  while(next<ctx.currentTime+.15){
+   const n=beat%8
+   if(n%2===0)thump(next,150,48,.5,.16)
+   else hit(noise,.11,1,7200,.07,Math.max(0,next-ctx.currentTime),'highpass')
+   if(n===2||n===6)hit(noise,.2,1,1900,.15,Math.max(0,next-ctx.currentTime),'bandpass')
+   const note=[55,55,82.4,55,65.4,55,98,82.4][n]
+   thump(next,note*2,note*2,.13,.2,'sawtooth')
+   beat++;next+=60/132/2
+  }
+ }
  function roll(p){
   if(!ctx)return
+  if(p?.rush&&!options.mute)music()
   const v=p?Math.min(1.35,p.v/17):0,rail=!!p?.rail
   const pressure=p?.on&&!rail?Math.min(1,v*2.1):0
   const gust=Math.min(1,Math.max(0,v-.28)+(p?.wind||0)*.22*Math.min(1,v*2))

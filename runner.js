@@ -224,7 +224,12 @@ export function runner(body,frame,pivot,model,shadow,keys,rest,origin){
     const grade=(pierLevel(p.x+ft.x+.1)-pierLevel(p.x+ft.x-.1))*5
     if(level>=0){ft.y+=level-p.y;toe+=Math.atan(grade)*(1-smooth(.09,.38,ft.y))}
    }
-   solve(...leg,world(...ft),rot(1,.054,.15*s))
+   // The knee points forward while the foot hangs below the hip. With the
+   // legs raised in front, "forward" would fold it backwards, so turn the
+   // knee toward the upper side of the leg instead.
+   const thigh=pivot.worldToLocal(pos(leg[0])),dx=ft.x-thigh.x,dy=ft.y-thigh.y,span=Math.hypot(dx,dy)||1
+   const raised=dx>0?smooth(-.6,-.15,dy/span):0
+   solve(...leg,world(...ft),rot(plus(1,-dy/span,raised),plus(.054,dx/span,raised),.15*s))
    orient(leg[2],local.clone().multiply(Q().setFromAxisAngle(Z,toe)).multiply(Q().setFromAxisAngle(Y,PI/2+turn-.137*swingSide)).multiply(foot))
    solve(...arm,world(...hand),rot(-.87,-.57,(.18+.21*drive*r+.18*followThrough)*s))
    if(support>.01&&knuckle){

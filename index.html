@@ -199,11 +199,59 @@ kbd{font:10px Mono;color:#12625c}
 #loading p{max-width:min(470px,88vw);margin:0 auto 22px;font:16px/1.5 system-ui}
 #loading .brand{font-size:clamp(44px,13vw,72px)}
 #loading small{color:var(--lime)}
+#clock,#combo{position:absolute;left:50%;transform:translateX(-50%);text-align:center}
+#clock{top:var(--pad);font:italic 800 40px/1 Racer}#clock.late{color:#ff8a5c}
+#combo{top:calc(var(--pad) + 46px);min-width:170px;padding:5px 10px 6px;white-space:nowrap}
+#clock{padding:3px 14px 5px}#clock,#combo{background:#10262abf;border-radius:10px}
+#combo i{display:block;height:4px;margin:5px auto 0;background:var(--lime);border-radius:2px}
+#modes{margin-bottom:6px}#modes button{background:#0e5660}
+@media(max-width:700px){#clock{top:62px;font-size:30px}#combo{top:96px}}
+#share{width:100%;margin-bottom:9px}
+canvas{transition:filter .5s}
+body.rush canvas{filter:saturate(1.1)}
+body.rush #hud{background:radial-gradient(ellipse at center,transparent 68%,#ff2d7533)}
+body.rush #multiplier,body.rush #score{color:#ffd23f;text-shadow:0 0 12px #ff2d75}
+body.rush #combo i{background:#ffd23f}
+/* Phones: fewer, larger controls clear of the notch and home bar. */
+@media(pointer:coarse),(max-width:700px){
+ :root{--pad:14px}
+ header{top:max(var(--pad),env(safe-area-inset-top));left:max(var(--pad),env(safe-area-inset-left));right:max(var(--pad),env(safe-area-inset-right))}
+ .tools button{width:44px;min-height:44px}
+ #day,#view,#dismount,#moves,#pov{display:none!important}
+ #touch{inset:auto max(12px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ #touch div{gap:8px}
+ #touch button{min-width:66px;min-height:62px;font-size:14px;border-radius:14px;background:#10262ab8}
+ #touch button.active,#touch button:active{background:var(--lime)}
+ #touch div:first-child button[data-key=KeyA],#touch div:first-child button[data-key=KeyD]{min-height:74px;font-size:22px}
+ #touch div:last-child button:last-child{background:var(--lime);color:var(--dark);font-size:16px}
+ #fast{min-width:54px!important}
+ #start{bottom:calc(176px + env(safe-area-inset-bottom))}
+ #prompt{bottom:calc(164px + env(safe-area-inset-bottom))}
+ #railActions{bottom:calc(166px + env(safe-area-inset-bottom))}
+ article button{min-height:46px}
+ #mapButton,#challenge,#target{display:none!important}
+ footer{top:calc(58px + env(safe-area-inset-top))}
+ /* Free skate pushes by itself: two arrows, then Fast and Trick. */
+ #hud.flow #touch div:first-child button[data-key=KeyS],#hud.flow #touch div:first-child button[data-key=KeyW]{display:none}
+ #hud.flow #touch{justify-content:flex-start;gap:8px}
+ #hud.flow #touch div:first-child button[data-key=KeyA],#hud.flow #touch div:first-child button[data-key=KeyD]{min-height:84px;min-width:76px}
+ #hud.flow #fast{margin-left:auto;min-height:84px;min-width:62px!important}
+ #hud.flow #touch div:last-child{display:flex}
+ #hud.flow #touch div:last-child button{min-height:84px;min-width:104px;font-size:18px}
+ #hud.flow #start{bottom:calc(114px + env(safe-area-inset-bottom))}
+ #hud.flow #prompt{bottom:calc(108px + env(safe-area-inset-bottom))}
+ #hud.flow #railActions{bottom:calc(112px + env(safe-area-inset-bottom))}
+}
+@media(max-width:370px){#touch div{gap:5px}#touch button{min-width:56px;min-height:54px;font-size:12px}#fast{min-width:44px!important}}
+@media(max-height:500px) and (pointer:coarse){
+ #touch button{min-height:52px}#touch div:first-child button[data-key=KeyA],#touch div:first-child button[data-key=KeyD]{min-height:56px}
+ #start,#prompt{bottom:13px}#railActions{bottom:64px}
+}
 </style></head>
 <body>
 <canvas id="world" aria-label="Casa Rush. Space starts a run or performs a trick. A and D steer. Shift accelerates."></canvas>
 <div id="loading"><div><div class="brand">CASA <span>RUSH</span></div><h1>Free online skateboarding game</h1>
-<p>Ride with Amine along Casablanca’s waterfront. Explore 19 skate spots, grind rails and link flips with parkour vaults to beat your best score.</p>
+<p>Ride with Amine along Casablanca’s waterfront. You have 90 seconds: grind rails, link flips with parkour vaults and beat your best score.</p>
 <small id="load">Loading Casa Rush…</small><noscript>Enable JavaScript and WebGL 2 to play Casa Rush.</noscript><button id="again" hidden onclick="location.reload()">Try again</button></div></div>
 <div id="hud" hidden>
 <header><div class="row"><div class="brand">CASA <span>RUSH</span></div><button id="location" title="Choose a run"></button></div>
@@ -221,6 +269,8 @@ kbd{font:10px Mono;color:#12625c}
 </div></header>
 <footer><div><div id="speed">0</div><small>km/h <span class="lime" id="pace"></span></small><small id="remaining" hidden></small></div><div id="pts"><small class="lime" id="challenge" hidden></small><div id="flight" hidden></div><div id="score">0</div><small id="best"></small><small id="target"></small></div></footer>
 <div id="start"><button id="push">Push off <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><small>W push &nbsp; A / D steer &nbsp; Space ollie &nbsp; J flip &nbsp; 2 downhill &nbsp; H controls</small></div>
+<div id="clock" hidden><div id="time">1:30</div></div>
+<div id="combo" hidden><small class="lime" id="multiplier"></small><i id="drain"></i></div>
 <div id="status"></div><div hidden id="prompt"></div><div id="progress"></div>
 <div id="railActions" hidden>
 <button data-rail="KeyG"><kbd>G</kbd>Grind</button><button data-rail="KeyY"><kbd>Y</kbd>Boardslide</button>
@@ -242,7 +292,7 @@ kbd{font:10px Mono;color:#12625c}
 </section></div>
 <div id="menu" hidden><article>
 <small id="summary">Casa Rush · Casablanca</small><h1 id="title">Paused</h1>
-<div id="ranks"></div><button id="mapMenu">Spot map · Tab</button><button id="allMoves">Practice any of the 33 moves</button><details><summary>More routes and controls</summary><nav><button data-route="3">Free skate</button><button data-route="0">Aïn Diab</button><button data-route="1">Atlantic Drop</button><button data-route="2">Parkour</button></nav>
+<div id="ranks"></div><button id="share" class="primary" hidden></button><nav id="modes"><button id="runMode">90-second run</button><button id="freeMode">Free skate</button></nav><button id="mapMenu">Spot map · Tab</button><button id="allMoves">Practice any of the 33 moves</button><details><summary>More routes and controls</summary><nav><button data-route="3">Free skate</button><button data-route="0">Aïn Diab</button><button data-route="1">Atlantic Drop</button><button data-route="2">Parkour</button></nav>
 <div id="spotPicker"><label id="assistLabel"><input checked type="checkbox" id="assist"> Automatic vaults</label><small>Start a new line</small><div id="spots"></div></div>
 
 <button id="stepOff">Step off board · 0</button>

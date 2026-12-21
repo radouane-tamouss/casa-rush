@@ -39,6 +39,8 @@ function rigged(scene,character,deck,data){
  const run=runner(body,frame,pivot,character,sh,bones,rest,boneStart)
  const legs=['_l','_r'].map(s=>['thigh','calf','foot'].map(n=>character.getObjectByName(n+s)))
  const head=character.getObjectByName('head')
+ // Joints that can touch the ground in a fall.
+ const contact=['head','neck_01','pelvis','spine_02','hand_l','hand_r','lowerarm_l','lowerarm_r','calf_l','calf_r','foot_l','foot_r'].map(n=>character.getObjectByName(n))
  const balanceArms=['upperarm_l','upperarm_r','lowerarm_l','lowerarm_r'].map(k=>data.keys.indexOf(k))
  // Keep a small angular speed limit on fast changes between captured clips.
  // A timeline seek starts from its exact pose, never from the previous shot.
@@ -278,18 +280,43 @@ function rigged(scene,character,deck,data){
     frame.position.copy(centre).sub(centre.applyQuaternion(frame.quaternion))
   }
   if(p.fall){
-    const u=p.fall, hit=smooth(.04,.52,u), slide=1-Math.exp(-3*u)
+    const u=p.fall, floor=p.free?p.floor:ground(p.x,p.z)
+    // Tip over, then on the way back gather the legs before standing up.
+    const tilt=smooth(.04,.52,u)*(1-smooth(1.45,2.15,u))
+    const loose=smooth(.04,.45,u)*(1-smooth(1.2,1.75,u))
+    const slide=(1-Math.exp(-3*u))*(1-smooth(1.45,2.15,u))
     const bounce=Math.sin(Math.PI*smooth(.49,.73,u))
     const side=p.failed===2||p.failed===8?1:-1
-    const roll=side*(1.55*hit+.14*bounce)
-    pivot.rotation.set(roll,0,-.27*Math.sin(Math.PI*hit),'YXZ')
-    pivot.position.set(.32*slide,.184*hit+.07*bounce,side*.23*slide)
+    // Let the riding crouch go: the body stretches out as it hits.
+    for(let m=0;m<bones.length;m++)bones[m].quaternion.slerp(rest[m],.78*loose)
+    pelvis.position.lerp(boneStart,.78*loose)
+    character.getObjectByName('upperarm_l').rotateX(-.7*loose)
+    character.getObjectByName('upperarm_r').rotateX(-.35*loose)
+    character.getObjectByName('thigh_r').rotateX(.35*loose)
+    pivot.rotation.set(side*(1.55*tilt+.12*bounce),0,-.2*Math.sin(Math.PI*tilt),'YXZ')
+    pivot.position.set(.32*slide,0,side*.23*slide)
+    // Rest whichever joint is lowest on the ground, never through it.
+    body.updateWorldMatrix(true,true)
+    let low=Infinity
+    for(const joint of contact)low=Math.min(low,joint.getWorldPosition(temp).y)
+    const lift=floor+.11+.07*bounce-low
+    body.position.y+=Math.max(lift,lift*tilt)
+    // The board skates away on its own, then is back under his feet.
+    body.updateWorldMatrix(true,true)
+    const away=frame.localToWorld(v().set(-2.14*slide,0,-side*.53*slide))
+    away.y=floor+.072+.26*Math.abs(Math.sin(9*u))*Math.exp(-3*u)
     const inv=pivot.quaternion.clone().invert()
-    deck.position.set(-2.14*slide,.072+.26*Math.abs(Math.sin(9*u))*Math.exp(-3*u),-side*.53*slide)
-    deck.position.sub(pivot.position).applyQuaternion(inv)
+    deck.position.copy(pivot.worldToLocal(away))
     deck.quaternion.copy(inv).multiply(q().setFromEuler(new T.Euler(.51*Math.sin(12*u)*Math.exp(-3*u),-1.12*slide,0)))
-    character.getObjectByName('upperarm_l').rotateX(-.58*Math.sin(Math.PI*hit))
-    character.getObjectByName('thigh_r').rotateX(.39*hit)
+  }
+  if(p.stumble>0&&!p.fall){
+    // Pitch forward, wave the arms and catch the balance again.
+    const u=1-p.stumble/.9, w=Math.sin(Math.PI*u), sway=Math.sin(u*15)*w
+    pivot.rotation.x+=.14*sway
+    lean(spine,v().set(0,0,1),-.55*w)
+    lean(spine,v().set(1,0,0),.22*sway)
+    character.getObjectByName('upperarm_l').rotateX(-.8*w+.3*sway)
+    character.getObjectByName('upperarm_r').rotateX(-.8*w-.3*sway)
   }
   const h=p.free?p.floor:ground(p.x,p.z)
   sh.visible=h> -8&&!p.rail;sh.position.set(p.x,h+.016,p.z)

@@ -11,6 +11,9 @@ npm run build   # writes Casa-Rush.html, which runs offline
 
 ## Controls and details
 
+**Score run (main mode).** Press Space. You have 90 seconds to chain tricks; each linked trick raises the multiplier. A small mistake is a stumble that costs the combo. A hard hit puts Amine down, then he gets up and the run continues. Link 8 tricks for **Rush mode**: 10 seconds of double points, more speed and height. One mistake ends it. Free skate is in the pause menu (Escape).
+
+
 Open Casa-Rush.html in a current browser with WebGL 2. The game runs offline without a server. Reload any open tab after replacing an older build.
 
 ## Quick start

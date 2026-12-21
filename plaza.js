@@ -3,6 +3,11 @@ import {alignStance,ride,trick,clamp,smooth,mix} from './ride.js'
 const {abs,sin,cos,exp,atan,hypot,min,max,round,PI}=Math
 // Local horizontal coordinates are forward and sideways along each feature.
 export const south=-366
+// Seconds on the ground after a slam, length of a stumble, and the speed
+// (m/s) above which hitting a barrier is a slam.
+export const GET_UP=2.2,STUMBLE=.9,SLAM_SPEED=13
+// Rush mode: this many clean linked tricks start it, and it lasts this long.
+export const RUSH_LINKS=8,RUSH_TIME=10
 export const banks=[
  // centre, angle, half length, half width, transition length, height, type
  [-65,1,0,27,7.3,17,15.4,3],[-30,1,0,7,5,6,2.85,4],[23,1,0,7,5,5,2.05,4],
@@ -89,7 +94,7 @@ export function session(send){
  let assist=true,spawn,timer,manual,turn,retry,previous
  const down=k=>held.has(k)
  function reset(i=3,marker=false,spot=0){
-   p.free=false;p.rim=null;p.fall=p.sequence=0;p.vault=null;p.fast=p.boost=p.tilt=p.slope=p.pumping=0
+   p.free=false;p.rim=null;p.fall=p.sequence=p.stumble=p.safe=p.comboTime=0;p.hit=null;p.rush=p.meter=0;p.lastTrick='';p.vault=null;p.fast=p.boost=p.tilt=p.slope=p.pumping=0
    if(i!==3)return game.reset(i,marker,spot)
    game.reset(0)
    if(!marker||!spawn){const [,x,z,dir]=spots[spot]||spots[0];spawn={x,z,dir,spot}}
@@ -98,9 +103,15 @@ export function session(send){
    timer=manual=turn=retry=0;previous=null
  }
  function award(name,pts){
-   p.combo=timer>0?min(p.combo+1,8):1;timer=3.2
-   const n=round(pts*(1+.25*(p.combo-1)))
+   p.combo=timer>0?min(p.combo+1,8):1;timer=p.comboTime=3.2
+   const n=round(pts*(1+.25*(p.combo-1)))*(p.rush?2:1)
    p.score+=n;send('trick',name,n)
+   // Holding one grind scores repeatedly but only counts once toward Rush.
+   const repeat=name===p.lastTrick&&p.combo>1
+   p.lastTrick=name
+   if(p.rush||repeat)return
+   p.meter=p.combo>1?p.meter+1:1
+   if(p.meter>=RUSH_LINKS){p.meter=0;p.rush=RUSH_TIME;send('rush','RUSH MODE')}
  }
  function press(k){
    if(p.fall)return
@@ -158,9 +169,15 @@ export function session(send){
  function launch(v,code=null,target=null){
    if(p.rail)previous=p.rail
    p.jump={allowGrab:!down("KeyX"),age:0,flipAge:0,flipLen:0,spin:0,base:0,code,fromRail:!!p.rail,grab:0,target,key:p.railKey,x:p.x,z:p.z,y:p.y}
-   p.rim=null;p.vy=min(13.9,v);p.rail=null;p.queue=null;p.on=false;p.prep=null;p.kick=p.phase=p.manual=p.charge=0;p.boardslide=false;send('pop')
+   p.rim=null;p.vy=min(13.9,p.rush&&!target?v*1.2:v);p.rail=null;p.queue=null;p.on=false;p.prep=null;p.kick=p.phase=p.manual=p.charge=0;p.boardslide=false;send('pop')
  }
- function wipeout(){
+ function endRush(){if(p.rush){p.rush=0;send('rush-end')}}
+ // A small mistake costs speed and the combo. Amine keeps riding.
+ function stumble(){
+   p.combo=timer=p.comboTime=p.meter=0;endRush();p.stumble=STUMBLE;p.safe=1.5;p.v*=.6;send('stumble','Stumble')
+ }
+ function wipeout(hit=null){
+   p.hit=hit;p.stumble=0;timer=p.comboTime=p.meter=0;endRush()
    p.fall=.001;p.crash=1;p.combo=0;p.v=p.vy=p.pitch=p.bank=p.manual=p.slide=p.brake=p.grab=p.kick=p.charge=0
    p.jump=p.prep=p.rail=p.queue=null;p.on=true;p.y=p.floor;held.clear()
    send('bail','Wipeout')
@@ -170,9 +187,11 @@ export function session(send){
    const turns=round(j.spin/PI),cfg=trick[j.code]
    p.stance=j.base+turns*PI;p.spin=p.stance
    if(!p.foot&&!j.target&&(j.age>.22||cfg||turns||j.grab)){
-    const clean=!cfg||!j.flipLen||j.flipAge>j.flipLen*.67
-    if(clean)award([turns?abs(turns)*180+'°':'',cfg?.[0]||(!turns&&!j.grab?(j.age>.73?'Big air':'Ollie'):''),j.grab?'Indy grab':''].filter(Boolean).join(' '),(cfg?.[1]||100)+abs(turns)*180+(j.grab?240:0)+(j.fromRail?160:0)+round(max(0,j.age-.6)*250))
-    else{timer=0;wipeout();return}
+    // How far the board got round: caught, nearly caught or missed.
+    const done=cfg&&j.flipLen?j.flipAge/j.flipLen:1
+    if(done>.67)award([turns?abs(turns)*180+'°':'',cfg?.[0]||(!turns&&!j.grab?(j.age>.73?'Big air':'Ollie'):''),j.grab?'Indy grab':''].filter(Boolean).join(' '),(cfg?.[1]||100)+abs(turns)*180+(j.grab?240:0)+(j.fromRail?160:0)+round(max(0,j.age-.6)*250))
+    else if(done>.4||p.safe>0)stumble()
+    else{wipeout();return}
    }
    p.impact=clamp(-p.vy/7.4,.15,1);p.jump=null;p.on=true;p.landing=p.vy=p.grab=0;send('land')
  }
@@ -180,11 +199,21 @@ export function session(send){
    if(!p.free)return game.step(dt)
    if(p.fall){
     p.fall+=dt;p.crash=max(.001,1-p.fall)
-    if(p.fall>=1.38){p.fall=p.crash=0;p.landing=0;send('recover')}
+    if(p.fall>=GET_UP){
+      // Get up where he fell, stepping back from a barrier.
+      if(p.hit)p.x=clamp(p.hit.x+p.hit.side*4.5,-64,64)
+      p.y=p.floor=terrain(p.x,p.z);p.hit=null
+      p.fall=p.crash=p.landing=0;p.safe=2;send('recover')
+    }
     return
    }
    const ease=(a,b,k)=>mix(a,b,1-exp(-dt*k))
    p.boost=max(0,p.boost-dt)
+   p.stumble=max(0,p.stumble-dt);p.safe=max(0,p.safe-dt)
+   if(p.rush){
+     p.boost=max(p.boost,.1)
+     if((p.rush-=dt)<=0){p.rush=0;send('rush-end')}
+   }
    const sprint=(down('KeyX')||down('BoostLeft')||down('BoostRight'))&&!down('KeyS')&&!p.foot
    p.fast=ease(p.fast,sprint?1:0,6)
    if(p.assist&&!p.vault&&p.v>2&&!down('KeyS')&&!down('KeyA')&&!down('KeyD')){
@@ -195,8 +224,8 @@ export function session(send){
    if(p.queue&&!kicker(p))p.queue=null
    const accel=down('KeyW')||sprint,brake=down('KeyS'),steer=+down('KeyD')-+down('KeyA')
    const nose=down('KeyZ')?-1:down('ShiftLeft')?1:0
-   timer-=dt;retry-=dt;p.landing+=dt;alignStance(p)
-   if(timer<=0)p.combo=0
+   timer-=dt;p.comboTime=max(0,timer);retry-=dt;p.landing+=dt;alignStance(p)
+   if(timer<=0){p.combo=0;p.meter=0}
    if(retry<=0||brake)p.requested=null
    if(p.charge&&!p.prep)p.charge+=dt
    if(p.prep&&(p.prep.age+=dt)>=p.prep.len){
@@ -296,7 +325,10 @@ export function session(send){
      const nx=face?Math.sign(oldX-x||1):0,nz=face?0:Math.sign(oldZ-z||1)
      if(face)p.x=x+nx*.68
      else p.z=z+nz*2.18
-     if(!p.foot&&face&&abs(c)>.8&&abs(dz)<1.9&&p.v>7&&(!p.on||steer)&&p.assist){wipeout();return}
+     if(!p.foot&&face&&abs(c)>.8&&abs(dz)<1.9&&p.v>7&&(!p.on||steer)&&p.assist&&p.safe<=0){
+       if(p.v>SLAM_SPEED){wipeout({x,side:nx});return}
+       stumble()
+     }
      if(!p.assist&&face&&abs(dz)<1.95&&abs(c)>.68&&!steer){p.v=0;continue}
      const into=c*nx+s*nz
      if(into<0){

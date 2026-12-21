@@ -1,11 +1,14 @@
 import {action,ranks} from './flow.js'
+import {scoreRun,clock,SPOT} from './run.js'
+import {share,message,url} from './share.js'
+import {trail} from './trail.js'
 import {atlas} from './atlas.js'
 import {upcoming} from './crossover.js'
 import {moves} from './parkour.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {locals} from './locals.js'
-import {session,nearest,kicker,spots} from './plaza.js'
+import {session,nearest,kicker,spots,RUSH_LINKS,RUSH_TIME} from './plaza.js'
 import {pierEnd} from './parkour.js'
 import {courses,starts,clamp,lip,end,nextRail,atRamp} from './ride.js'
 import {wind} from './wind.js'
@@ -41,7 +44,7 @@ async function raw(name){
 async function model(name){return (await new GLTFLoader().parseAsync(await raw(name+'.glb'),'')).scene}
 async function map(name){
  if(!$(name))return new T.TextureLoader().loadAsync(name)
- const tag=$(name),data='data:image/'+(name.endsWith('png')?'png':'jpeg')+';base64,'+tag.textContent.trim()
+ const tag=$(name),data='data:image/'+(name.endsWith('webp')?'webp':name.endsWith('png')?'png':'jpeg')+';base64,'+tag.textContent.trim()
  tag.remove();return new T.TextureLoader().loadAsync(data)
 }
 async function boot(){
@@ -52,20 +55,22 @@ async function boot(){
  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true})
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.035,420)
+ const phone=matchMedia('(pointer:coarse)').matches
  let optics
  function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   const quality=optics?.opts.quality??1
-  const pixels=[600000,low?930000:3100000,6200000][quality]||1500000
+  // Phones have dense screens and small batteries. Balanced stays light there.
+  const pixels=[600000,low?930000:phone?1600000:3100000,6200000][quality]||1500000
   renderer.setPixelRatio(min(quality===2?max(devicePixelRatio,1.33):devicePixelRatio,2,Math.sqrt(pixels/(innerWidth*innerHeight))))
   renderer.setSize(innerWidth,innerHeight,false)
  }
  resize()
- const [amine,deck,data,coast,maps]=await Promise.all([model('Amine'),model('Zellige'),raw('pose.json').then(buf=>JSON.parse(new TextDecoder().decode(buf))),model('coast'),Promise.all(['horizon.png','concrete_floor_02_diff_1k.jpg','concrete_floor_02_nor_gl_1k.jpg','white_plaster_rough_01_diff_1k.jpg'].map(map))])
+ const [amine,deck,data,coast,maps]=await Promise.all([model('Amine'),model('Zellige'),raw('pose.json').then(buf=>JSON.parse(new TextDecoder().decode(buf))),model('coast'),Promise.all(['horizon.webp','concrete_floor_02_diff_1k.jpg','concrete_floor_02_nor_gl_1k.jpg','white_plaster_rough_01_diff_1k.jpg'].map(map))])
  loading.textContent='Opening the Corniche…'
- const streaks=wind(scene)
+ const streaks=wind(scene),ribbon=trail(scene)
  const neighbors=locals(scene,amine,deck,data,low)
- const pose=rigged(scene,amine,deck,data),light=city(renderer,scene,camera,coast,maps,low)
+ const pose=rigged(scene,amine,deck,data),light=city(renderer,scene,camera,coast,maps,low||phone)
  const obstacles=new T.Group();scene.add(obstacles)
  const courseView=makePier(obstacles,maps[1],maps[3],maps[2])
  const dress=firstPersonBody(amine,scene,camera)
@@ -77,13 +82,29 @@ async function boot(){
    status.textContent=label;const small=document.createElement('small');small.className='lime'
    small.textContent=extra;status.appendChild(small);status.style.opacity=1;stamp=playTime+sec
  }
- const rank=ranks()
+ const rank=ranks(),timed=scoreRun()
+ // Back to the player's chosen light once Rush is over.
+ let day=true
+ function calm(){light.day(day);document.body.classList.remove('rush')}
+ let inRun=false,overAt=0
  function signal(ev,what,n){
   if(ev==='reset'){reset=true;return}
+  if(ev==='rush'){
+    if(inRun)timed.rushes++
+    light.day(false);document.body.classList.add('rush')
+    notify(what,'Double points  ·  Don’t fall',2)
+  }
+  if(ev==='rush-end')calm()
   if(ev==='hint')notify(what)
-  if(ev==='recover'){p.restartLine=true;return}
-  if(ev==='bail')notify(what,p.free?'Score saved · Riding again…':'Retrying…')
+  // Keep the push going after he gets back up.
+  if(ev==='recover'){if(auto)game.press('KeyW');return}
+  if(ev==='stumble')notify(what,'Combo lost')
+  if(ev==='bail'){
+    if(inRun)timed.falls++
+    notify(what,p.free?'Combo lost · Getting up…':'Retrying…')
+  }
   if(ev==='trick'){
+   if(inRun)timed.chain=max(timed.chain,p.combo)
    const medal=cityMap.trick(what)
    notify(what,(medal?medal+'  ·  ':'')+'+'+n+' pts'+(p.combo>1?'   ·   '+p.combo+' linked':''))
    if(p.practice&&what.toLowerCase().includes(p.practice.name.toLowerCase()))p.practice=null
@@ -154,8 +175,8 @@ async function boot(){
   $('progress').style.width=(100*clamp((p.x-start)/(goal-start)))+'%'
   $('remaining').textContent=Math.max(0,Math.ceil(goal-p.x))+' m left'
  }
- function begin(i,marker=false,station=0){
-  footUI=false
+ function begin(i,marker=false,station=0,scored=false){
+  footUI=false;inRun=scored;timed.reset();calm()
   game.reset(i,marker,station);p.ranked=0;$('ranks').textContent=rank(p,'');$('hud').classList.toggle('flow',p.free);cityMap.reset();p.wind=0;paused=false;auto=false;playTime=stamp=acc=0;orbit=raise=0
   $('dismount').hidden=p.walking
   if(p.walking&&parkFirst)view=FIRST
@@ -177,22 +198,46 @@ async function boot(){
   $('spotPicker').hidden=!p.free
   $('location').textContent=' /  '+courses[i]+' ⌄'
   try{best=Number(localStorage.getItem('rush-best-'+i))||0}catch{}
+  if(inRun){
+    best=timed.best
+    $('push').firstChild.textContent='Start run '
+    $('start').querySelector('small').textContent='90 seconds   ·   Space trick   ·   A / D steer   ·   Shift speed'
+    $('location').textContent=' /  Score run ⌄'
+    $('ranks').textContent=board()
+  }
+  $('clock').hidden=!inRun;$('share').hidden=true
+  $('resume').textContent='Resume'
   $('best').textContent='Best  '+best.toLocaleString()
   document.querySelectorAll('[data-route]').forEach(b=>b.classList.toggle('active',Number(b.dataset.route)===i))
   last=performance.now()
  }
+ function board(){
+  return ['BEST RUNS   /   THIS DEVICE',...timed.top.map((n,i)=>(i+1)+'   '+n.toLocaleString()+(i===timed.rank?'   •  this run':'')),...(timed.top.length?[]:['Finish a run to set a score'])].join('\n')
+ }
+ function startRun(){begin(3,false,SPOT,true)}
+ function finishRun(){
+  paused=true;overAt=performance.now();game.blur();audio.roll(null);audio.play('clear',p)
+  menu.hidden=false;$('stepOff').hidden=true
+  $('title').textContent=timed.rank===0?'New best!':'Time!'
+  $('summary').textContent=p.score.toLocaleString()+' PTS  /  best combo '+timed.chain+'  /  falls '+timed.falls+'  /  rushes '+timed.rushes
+  $('ranks').textContent=board()
+  $('resume').textContent='Run again · Space'
+  $('share').hidden=!p.score;$('share').textContent='Challenge a friend'
+ }
  const cityMap=atlas(p,begin,()=>showMenu(),resume,()=>audio.play('ring'))
- begin(3,false,6)
+ startRun()
  function showMenu(done=false,time=0){
   if(paused&&!done){resume();return}
   paused=true;game.blur();audio.roll(null);menu.hidden=false
   $('stepOff').hidden=done||p.walking||!p.free&&p.x< -5.7||!p.on||!!p.rail||!!p.prep||!!p.crash
   $('stepOff').textContent=p.foot?'Get on board · 0':'Step off board · 0'
   $('title').textContent=done?'Line complete':'Paused'
-  $('summary').textContent=courses[p.route]+'  /  '+p.score.toLocaleString()+' PTS'+(done?'  /  '+time.toFixed(2)+' S':'')
+  $('summary').textContent=(inRun?'Score run':courses[p.route])+'  /  '+p.score.toLocaleString()+' PTS'+(done?'  /  '+time.toFixed(2)+' S':'')
   $('resume').textContent=done?'Ride again':'Resume'
  }
  function resume(){
+  // A short pause so a held or mashed key does not skip the result.
+  if(timed.state==='over'){if(performance.now()-overAt>900)startRun();return}
   if(p.done)return begin(p.route)
   paused=false;menu.hidden=true;last=performance.now()
   if(auto)game.press('KeyW')
@@ -225,11 +270,18 @@ async function boot(){
   setCourse(park);viewer.enter(clip,move.name)
  }
  const guide=setupGuide(begin,push,()=>showMenu(),resume,p,preview)
- let day=true;light.day(day)
- function toggleLight(){day=!day;light.day(day);notify(day?'Daylight':'Sunset','',.68)}
+ light.day(day)
+ function toggleLight(){day=!day;light.day(day&&!p.rush);notify(day?'Daylight':'Sunset','',.68)}
  $('day').onclick=toggleLight;$('location').onclick=()=>showMenu()
  $('push').onclick=push;$('view').onclick=()=>toggleLens();$('mute').onclick=toggleSound;$('pause').onclick=()=>showMenu()
- $('resume').onclick=resume;$('retry').onclick=()=>begin(p.route,true);$('restart').onclick=()=>begin(p.route,false,p.free?p.spot:0)
+ $('resume').onclick=resume;$('retry').onclick=()=>inRun?startRun():begin(p.route,true);$('restart').onclick=()=>inRun?startRun():begin(p.route,false,p.free?p.spot:0)
+ $('share').onclick=async()=>{
+  const result=await share(p.score)
+  // With no share sheet or clipboard, show the text to copy by hand.
+  if(result==='failed')prompt('Copy your challenge',message(p.score)+' '+url)
+  if(result==='copied')$('share').textContent='Copied · paste it to a friend'
+ }
+ $('runMode').onclick=startRun;$('freeMode').onclick=()=>begin(3,false,SPOT)
  document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>begin(+b.dataset.route))
  const aliases={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD',ShiftRight:'ShiftLeft'}
  function press(code){
@@ -247,10 +299,11 @@ async function boot(){
   if(code==='Escape')return showMenu()
   if(code==='Home')return begin(3)
   if(['Digit1','Digit2','Digit3'].includes(code))return begin(Number(code.at(-1))-1)
+  if(inRun&&(code==='KeyR'||code==='KeyT'))return startRun()
   if(code==='KeyR'||code==='KeyT')return begin(p.route,code==='KeyR',p.free?p.spot:0)
   if(code==='KeyM')return toggleSound()
   if(code==='KeyB')return toggleLight()
-  if(paused){if(code==='Enter')resume();return}
+  if(paused){if(code==='Enter'||code==='Space'&&timed.state==='over')resume();return}
   if(code==='KeyC')return changeView()
   if(code==='Enter')return push()
   audio.start()
@@ -313,6 +366,7 @@ async function boot(){
   optics.follow(dt,p,view,orbit,raise,reset,viewer.active,tripod)
   dress(view===FIRST&&p.walking,p)
   neighbors(p,p.time??playTime,camera,optics.opts.quality)
+  ribbon(p)
   streaks(p,p.time??playTime,camera,view===1||tripod||abs(orbit)>.55)
   courseView.clearSight(p,camera)
   reset=false
@@ -331,9 +385,20 @@ async function boot(){
   }
   pose(p,playTime);follow(dt);light(p,playTime);renderer.render(scene,camera)
   if(playTime>stamp)status.style.opacity=0
-  if(p.score&&p.score!==p.ranked){p.ranked=p.score;$('ranks').textContent=rank(p,p.free?spots[p.spot][0]:courses[p.route])}
+  if(inRun){
+    $('time').textContent=clock(timed.left)
+    $('clock').classList.toggle('late',timed.left<=10)
+  }
+  const linked=p.free&&(p.rush>0||p.meter>0&&p.comboTime>0)
+  $('combo').hidden=!linked
+  if(linked){
+    $('multiplier').textContent=p.rush?'Rush ×2  ·  '+Math.ceil(p.rush)+' s':
+      '×'+(1+.25*(p.combo-1)).toFixed(2)+'  ·  '+p.meter+' / '+RUSH_LINKS+' to Rush'
+    $('drain').style.width=100*(p.rush?p.rush/RUSH_TIME:p.comboTime/3.2)+'%'
+  }
+  if(!inRun&&p.score&&p.score!==p.ranked){p.ranked=p.score;$('ranks').textContent=rank(p,p.free?spots[p.spot][0]:courses[p.route])}
   if(p.score>best){
-    best=p.score;try{localStorage.setItem('rush-best-'+p.route,String(best))}catch{}
+    best=p.score;if(!inRun)try{localStorage.setItem('rush-best-'+p.route,String(best))}catch{}
     $('best').textContent='Best  '+best.toLocaleString()
   }
   $('speed').textContent=round(p.v*3.6);$('score').textContent=p.score.toLocaleString()
@@ -414,7 +479,11 @@ async function boot(){
     while(acc>=1/120&&!paused){
      const priorSpeed=p.v
      game.step(1/120)
-     if(p.restartLine){p.restartLine=false;begin(3,false,p.spot);push();break}
+     if(inRun){
+      // Any first movement starts the clock: key, touch or controller.
+      if(p.travel>0)timed.start()
+      if(timed.step(1/120,p.score))finishRun()
+     }
      const acceleration=clamp((p.v-priorSpeed)*120/9)
      p.wind+=(acceleration-p.wind)*(acceleration>p.wind?.09:.025)
      playTime+=1/120;acc-=1/120

@@ -65,7 +65,7 @@ export function makeCamera(camera,setView,resize){
   yaw=ease(yaw,wantedYaw,2+1.28*opts.turn)
   const height=(wide?2.77:side?1.13:low?.86:p.free?1.68:1.99)+opts.height*.01+(walk?.28:0)
   high=ease(high,height+.19*speed+.72*stair+1.12*slope+lift*(side?.42:1.1),6)
-  const fov=opts.lens+(p.free?6+speed*7+Math.max((p.fast||0)*3,Math.min(1,(p.boost||0)*2)*4):speed*3.6)+lift*2.3+(wide?4:0)+(mobile?6:0)
+  const fov=opts.lens+(p.free?6+speed*7+Math.max((p.fast||0)*3,Math.min(1,(p.boost||0)*2)*4):speed*3.6)+lift*2.3+(p.rush?9:0)+(wide?4:0)+(mobile?6:0)
   camera.fov=ease(camera.fov,fov,6)
   // Guard the full head-to-wheel silhouette at narrow lens settings.
   const safe=(1.24+.19*review+.14*walk+.16*wall)/tan(camera.fov*PI/360)

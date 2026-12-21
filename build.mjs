@@ -9,7 +9,7 @@ const encode=(file,zip=false)=>{
  return (zip?gzipSync(data,{level:7}):data).toString('base64')
 }
 const js=buildSync({entryPoints:['game.js'],bundle:true,minify:true,write:false,target:'es2022',legalComments:'none'}).outputFiles[0].text
-const files=['roll.pcm','pop.pcm','land.pcm','coast.glb','Amine.glb','Zellige.glb','pose.json','horizon.png','concrete_floor_02_diff_1k.jpg','concrete_floor_02_nor_gl_1k.jpg','white_plaster_rough_01_diff_1k.jpg']
+const files=['roll.pcm','pop.pcm','land.pcm','coast.glb','Amine.glb','Zellige.glb','pose.json','horizon.webp','concrete_floor_02_diff_1k.jpg','concrete_floor_02_nor_gl_1k.jpg','white_plaster_rough_01_diff_1k.jpg']
 const assets=files.map(n=>'<script type="application/octet-stream" id="'+n+'">'+encode(n,n.endsWith('glb')||n.endsWith('json'))+'</script>').join('\n')
 let html=read('index.html').replace(/@(\w+)@/g,(_,family)=>'data:font/woff2;base64,'+encode(family+'.woff2')).replace('<!--DATA-->',()=>assets).replace('/*MAIN*/',()=>js.replace(/<\/script/gi,'<\\/script'))
 const license=read('NOTICES.txt')+'\n'+read(fileURLToPath(new URL('./LICENSE-three.txt',import.meta.url)))

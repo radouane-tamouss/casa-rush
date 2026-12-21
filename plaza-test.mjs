@@ -1,6 +1,7 @@
 import {upcoming} from './crossover.js'
 import assert from 'node:assert/strict'
-import {session,spots,bars,terrain} from './plaza.js'
+import {session,spots,bars,terrain,GET_UP,RUSH_LINKS,RUSH_TIME} from './plaza.js'
+import {action} from './flow.js'
 import {PerspectiveCamera,Vector3} from 'three'
 import {makeCamera} from './camera.js'
 const fake=()=>({append(){},classList:{toggle(){}},querySelector:fake,setAttribute(){}})
@@ -132,13 +133,50 @@ assert(p.y-heightBefore<.2&&p.vy<=13.9)
 }
 
 {
- const events=[]
- const run=session(event=>events.push(event))
- run.reset(3,false,6)
- Object.assign(run.p,{x:-27,z:-60,v:11,dir:0})
- run.press('KeyD')
- for(let i=0;i<90;i++)run.step(1/120)
- assert(run.p.fall>.5&&run.p.crash>0)
- for(let i=0;i<85;i++)run.step(1/120)
- assert(events.includes('bail')&&events.includes('recover'))
+ const make=()=>{const events=[],g=session(e=>events.push(e));g.reset(3,false,6);return {events,g,p:g.p}}
+ const steps=(g,n)=>{for(let i=0;i<n;i++)g.step(1/120)}
+ // A moderate barrier hit is a stumble: still riding, score kept, combo gone.
+ let {events,g,p}=make()
+ Object.assign(p,{x:-27,z:-60,v:11,dir:0,score:500,combo:4})
+ g.press('KeyD');steps(g,30)
+ assert(events.includes('stumble')&&!events.includes('bail'))
+ assert(!p.fall&&p.combo===0&&p.score===500)
+ // A fast one puts him down, then he gets up in place with the score.
+ ;({events,g,p}=make())
+ Object.assign(p,{x:-27,z:-60,v:18,dir:0,score:500})
+ g.press('KeyD');steps(g,60)
+ assert(events.includes('bail')&&p.fall>0&&p.crash>0)
+ steps(g,Math.ceil(GET_UP*120))
+ assert(events.includes('recover')&&!p.fall&&!p.crash)
+ assert(p.score===500&&p.x<-29&&p.x>-32&&p.safe>0)
+ // Back up and pushing, he clears the barrier without falling again.
+ events.length=0;g.press('KeyW');steps(g,480)
+ assert(!events.includes('bail')&&p.x>-25)
+ // An almost finished flip stumbles; a barely started one slams.
+ for(const [flipAge,expected] of [[.25,'stumble'],[.05,'bail']]){
+   ;({events,g,p}=make())
+   Object.assign(p,{on:false,y:.01,vy:-3,v:6,jump:{age:.3,flipAge,flipLen:.5,spin:0,base:0,code:'KeyJ',grab:0,total:.31,x:p.x,z:p.z,y:0}})
+   steps(g,6)
+   assert(events.includes(expected),expected+' '+events)
+ }
+ console.log('Stumble, slam and get-up tests passed')
+}
+{
+ // Tapping the on-screen trick like a new player: Rush must be reachable.
+ const log=[],g=session(event=>log.push([event])),p=g.p
+ g.reset(3,false,6);g.press('KeyW')
+ for(let i=1;i<=90*120;i++){
+   if(i%48===0){const m=action(p);if(m){g.press(m[0]);g.release(m[0]);p.sequence++}}
+   g.step(1/120)
+   assert(p.rush>=0&&p.rush<=RUSH_TIME&&p.meter<RUSH_LINKS)
+ }
+ const count=n=>log.filter(e=>e[0]===n).length
+ console.log('Bot 90 s run',{score:p.score,rush:count('rush'),ended:count('rush-end'),stumble:count('stumble'),bail:count('bail')})
+ assert(count('rush')>0&&count('rush-end')>=count('rush')-1)
+ // One mistake ends it.
+ g.reset(3,false,6);log.length=0
+ Object.assign(p,{x:-27,z:-60,v:11,dir:0,rush:5,meter:3})
+ g.press('KeyD');for(let i=0;i<30;i++)g.step(1/120)
+ assert(!p.rush&&!p.meter&&log.some(e=>e[0]==='rush-end'))
+ console.log('Rush tests passed')
 }
