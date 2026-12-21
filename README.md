@@ -2,7 +2,7 @@
 
 A free 3D skateboarding and parkour game set on Casablanca's waterfront.
 
-**Play it: https://casa-rush-live.vercel.app/**
+**Play it: https://casarush.vercel.app/**
 
 ```sh
 npm install

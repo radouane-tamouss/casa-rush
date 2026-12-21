@@ -28,7 +28,7 @@ if(process.argv[3]){
  const start=page.lastIndexOf('<script>'),end=page.indexOf('</script>',start)
  if(start<0||end<0)throw Error('Missing game bundle')
  emit('index.html',page.slice(0,start)+'<script defer src="game.js"></script>'+page.slice(end+9))
- const url='https://casa-rush-live.vercel.app/'
+ const url='https://casarush.vercel.app/'
  emit('robots.txt','User-agent: *\nAllow: /\nSitemap: '+url+'sitemap.xml\n')
  emit('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+url+'</loc></url></urlset>')
  emit('vercel.json',JSON.stringify({redirects:[{source:'/index.html',destination:'/',permanent:true}]}))
