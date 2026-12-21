@@ -1,0 +1,298 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Casa Rush – Play a Free 3D Skateboarding Game Online</title>
+<meta name="description" content="Play Casa Rush, a free online skateboarding game set on Casablanca’s waterfront. Grind rails, pull off kickflips and vault obstacles across 19 spots in your browser.">
+<link rel="canonical" href="https://casa-rush-live.vercel.app/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Casa Rush">
+<meta property="og:url" content="https://casa-rush-live.vercel.app/">
+<meta property="og:title" content="Casa Rush – Free Online Skateboarding Game">
+<meta property="og:description" content="Skate Casablanca’s waterfront. Chain grinds, flips and parkour vaults across 19 spots. Play free in your browser.">
+<meta property="og:image" content="https://casa-rush-live.vercel.app/casa-rush.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Amine grinding a rail on the Casablanca waterfront in Casa Rush">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Casa Rush – Free Online Skateboarding Game">
+<meta name="twitter:description" content="Skate the Casablanca waterfront and link tricks with parkour vaults. Play free in your browser.">
+<meta name="twitter:image" content="https://casa-rush-live.vercel.app/casa-rush.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"Casa Rush","url":"https://casa-rush-live.vercel.app/","image":"https://casa-rush-live.vercel.app/casa-rush.jpg","description":"A free 3D skateboarding and parkour game set on Casablanca’s waterfront.","genre":["Sports","Skateboarding","Parkour"],"gamePlatform":"Web browser","playMode":"https://schema.org/SinglePlayer","isAccessibleForFree":true,"inLanguage":"en","applicationCategory":"GameApplication","operatingSystem":"Any with a WebGL 2 browser"}
+</script>
+<style>
+@font-face{font-family:Racer;src:url(@Racer@);font-style:italic;font-weight:800}
+@font-face{font-family:Archivo;src:url(@Archivo@);font-weight:800}
+@font-face{font-family:Mono;src:url(@Mono@)}
+:root{--lime:#e1ff69;--dark:#10262a;--paper:#fff8eb;--pad:clamp(16px,3vw,44px)}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--dark);overflow:hidden;color:var(--paper);font:800 14px Archivo,Arial,sans-serif}
+canvas{display:block;width:100vw;height:100dvh;cursor:grab}canvas:active{cursor:grabbing}
+#hud{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#06121560,transparent 20%,transparent 76%,#06121585);text-shadow:0 2px 7px #10262a69}
+header,footer,nav,.row,.tools,.actions{display:flex;align-items:center;gap:10px}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between}
+header{top:var(--pad)}footer{bottom:var(--pad);align-items:flex-end}
+.brand{font:italic 800 33px/.95 Racer;letter-spacing:-1px;white-space:nowrap}
+.brand span,.lime{color:var(--lime)}
+small{font:11px Mono,monospace;letter-spacing:1px;text-transform:uppercase;display:block}
+button{pointer-events:auto;border:0;cursor:pointer;background:#10262ad9;color:var(--paper);padding:11px 16px;border-radius:8px;font:800 13px Archivo,sans-serif;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px}
+button:hover,button.active,button:active{background:var(--lime);color:var(--dark)}
+button:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tools{gap:6px}.tools button{padding:0;width:42px}
+#location{background:transparent;padding:2px 4px;text-transform:uppercase;letter-spacing:1px;font:12px Mono;text-shadow:inherit}
+#location:hover{color:var(--lime)}
+#score,#speed,.number{font:italic 800 38px/.98 Racer}
+#speed{font-size:52px}
+#remaining{margin-top:6px;color:var(--lime)}#pts{text-align:right}#pts small{margin-top:4px}
+#start{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);text-align:center;width:max-content}
+#start button,.primary{background:var(--lime);color:var(--dark);font-size:15px;padding:14px 24px}
+#start button:hover,.primary:hover{background:white}
+#start small{margin-top:10px}
+#status{position:absolute;top:17%;right:var(--pad);text-align:right;max-width:60%;font:italic 800 clamp(23px,3vw,45px)/1 Racer;transition:opacity .25s}
+#status{text-shadow:0 2px 6px #021315,0 1px 16px #042533aa}#status small{margin-top:6px;font-size:13px}
+#progress{position:absolute;bottom:0;left:0;height:4px;background:var(--lime);width:0}
+#prompt{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);font:13px Mono;text-transform:uppercase;background:#0d212abf;padding:9px 14px;border-radius:6px;white-space:nowrap}
+#menu,#loading{position:fixed;inset:0;display:grid;place-items:center;background:#08141973;backdrop-filter:blur(6px);z-index:5}
+#loading{background:#10262a;text-align:center;z-index:6}
+#loading .brand{font-size:72px;margin-bottom:22px}
+article{width:min(460px,93vw);max-height:94dvh;overflow:auto;touch-action:pan-y;background:var(--paper);color:var(--dark);padding:26px;border-radius:16px;box-shadow:0 20px 64px #0004}
+article *{touch-action:pan-y}
+h1{font:italic 800 46px/1 Racer;margin:6px 0 17px;text-transform:uppercase}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}nav button{flex:1}
+dl{margin:16px 0;display:grid;grid-template-columns:auto auto;line-height:1.8;font-size:13px}
+dd{margin:0;text-align:right;font:12px/1.88 Mono}
+.actions{justify-content:space-between}.actions button{flex:1}
+#touch{position:absolute;inset:auto 14px 18px;justify-content:space-between;display:none;align-items:end}
+#fast{align-self:end;color:var(--lime)}#touch div{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+#touch button{padding:10px;font-size:12px;min-width:53px;min-height:46px}
+@media(pointer:coarse),(max-width:700px){
+#touch{display:flex}footer{bottom:auto;top:73px}#speed,#score{font-size:28px}small{font-size:9px}
+#location{display:none}.brand{font-size:26px}.tools button{width:34px;min-height:34px}
+#start{bottom:140px}#start small{display:none}#prompt{bottom:136px;font-size:10px}#status{top:26%}
+nav button{padding:10px;font-size:12px}article{padding:18px}dl{font-size:12px}
+}
+#guide{position:fixed;inset:0;display:grid;place-items:center;background:#07181bac;z-index:7;backdrop-filter:blur(6px)}
+#catalog{width:min(810px,95vw);padding:24px 26px;overflow:auto;overscroll-behavior:contain}
+#catalog h1{margin:0;font-size:36px}
+#catalog h2{font:italic 800 23px Racer;margin:15px 0 7px;text-transform:uppercase}
+#catalog p{font:600 13px/1.4 Arial;margin:9px 0;color:#435559}
+#catalog .row{justify-content:space-between}
+#catalog label{display:flex;align-items:center;gap:7px;cursor:pointer;color:#00655f}
+#demo{accent-color:#00766c;width:18px;height:18px;margin:0}
+details{margin:0 0 16px;line-height:1.5;font-size:13px}
+summary{cursor:pointer;color:#076960}
+details p{font:14px/1.4 Arial}
+#viewerBar .row:first-child{gap:4px}
+.movesGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.movesGrid button{min-height:34px;justify-content:space-between;background:#e8e5da;color:var(--dark);padding:8px 11px;font-size:12px}
+.movesGrid button:hover{background:#d7f568}
+kbd{font:10px Mono;color:#12625c}
+#moves{width:auto;padding:0 14px}
+#allMoves{width:100%;margin-top:12px;background:#0b756e}
+#prompt{max-width:94vw;text-align:center;white-space:normal;line-height:1.4;pointer-events:auto;cursor:pointer}
+#start{z-index:2}
+#touch .wide{grid-column:span 2}
+@media(max-width:700px){
+ #catalog{padding:15px}.movesGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .movesGrid button{padding:8px 6px;font-size:11px;gap:2px}kbd{font-size:9px}
+ #moves{font-size:11px;padding:0 8px}.tools{gap:4px}.tools button{width:30px}
+ nav{gap:5px}nav button{padding:6px;font-size:11px}
+ #start{bottom:155px}#prompt{bottom:135px;width:max-content}
+ #status{font-size:23px}
+}
+@media(max-width:370px){#mute{display:none}}
+#viewerBar{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:min(760px,96vw);background:#11252af2;padding:13px 16px;z-index:4;border-radius:15px;color:var(--paper)}
+#viewerBar .row{justify-content:space-between;gap:5px;flex-wrap:wrap}
+#scrub{accent-color:var(--lime);width:100%;margin:9px 0;height:20px}
+#viewerBar button{background:#ffffff1c;padding:5px 11px;min-height:34px}
+#viewerBar button.active,#viewerBar button:hover{background:var(--lime);color:var(--dark)}
+.reviewing #touch,.reviewing #hud footer,.reviewing #start,.reviewing #prompt,.reviewing #retry,.reviewing #pause,.reviewing #moves,.reviewing #watch,.reviewing #status,.reviewing #progress,.reviewing #location,.reviewing #dismount{display:none!important}
+@media(max-width:700px){#dismount{display:none}#viewerBar{padding:10px}#viewerBar button{padding:4px 6px;font-size:11px}}
+@media(max-width:400px){#viewerBar .row{gap:2px}#viewerBar button{padding:4px}}
+@media(max-width:330px){#day{display:none}}
+#stepOff{width:100%;margin-top:9px}
+@media (max-height:500px) and (min-width:550px){
+ #start,#prompt{bottom:13px}
+ #start small{display:none}
+ #start button{min-height:36px;padding:9px 16px}
+ #viewerBar{bottom:5px;width:min(620px,96vw);padding:6px 12px}
+ #viewerBar button{min-height:28px;padding:4px 9px}
+ #scrub{margin:2px 0}
+}
+#lens{position:fixed;z-index:3;top:calc(var(--pad) + 50px);right:var(--pad);background:#0f2228f5;box-shadow:0 10px 32px #07131e30;border:1px solid #fff2;border-radius:16px;padding:17px;width:min(320px,90vw);max-height:calc(100dvh - 100px);overflow:auto;touch-action:pan-y}
+#lens .row{justify-content:space-between}
+#lens button,#quality{min-height:30px;padding:6px 10px;font-size:12px;border-radius:6px;background:#ffffff18;color:var(--paper);border:none}
+#lens button.active,#lens button:hover{background:var(--lime);color:var(--dark)}
+#angles{display:flex;gap:4px;margin:12px 0 15px}#angles button{flex:1}
+#lens label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px}
+#lens input{grid-column:1/-1;accent-color:var(--lime);margin:2px 0 7px;width:100%;height:20px;cursor:pointer}
+#lens output{color:var(--lime);font:11px Mono}
+#lensReset{margin-top:12px;width:100%}
+#quality option{background:#10262a}
+@media(max-width:700px){#lens{max-height:46dvh;top:64px;right:8px;padding:12px}#lens label{touch-action:pan-y}}
+#railActions{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+#railActions button{padding:10px 14px;background:#0c252ce8;border:1px solid #ffffff38}
+#railActions button:hover{color:var(--lime)}
+#railActions kbd{color:var(--lime);font-size:13px}
+.reviewing #railActions{display:none}
+@media(pointer:coarse),(max-width:700px){#railActions{bottom:134px}#railActions kbd{display:none}}
+@media(max-height:500px){#railActions{bottom:10px}#railActions button{padding:7px 10px;min-height:34px}}
+#angles{flex-wrap:wrap}#angles button:nth-child(5){flex-basis:100%}
+#pov{width:auto;padding:0 12px}
+#tripod:disabled{opacity:.4;pointer-events:none}
+@media(max-width:700px){
+ #pov{position:absolute;top:46px;left:50%;transform:translateX(-50%);font-size:12px;min-height:32px}
+}
+#spots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px}
+#spots button{font-size:11px;padding:6px;min-height:34px;background:#0e5660}
+#spots button:hover{background:#c9ee5f;color:#10262a}
+#assistLabel{display:flex;align-items:center;gap:7px;margin:0 0 14px;cursor:pointer}#assist{accent-color:#0e5660;width:18px;height:18px}#spotPicker{margin:12px 0}
+#flight{font:12px Mono;letter-spacing:.35px;margin-bottom:6px;color:var(--lime)}
+@media(min-width:701px){
+ #hud{transition:background .3s}
+ .tools button{background:#10262abf;min-height:37px;width:37px}
+ #moves,#dismount,#pov{min-height:37px}
+ #start{bottom:14px}
+ #start button{font-size:14px;padding:11px 22px}
+ #start small{margin-top:6px}
+ #speed{font-size:43px}
+ #status{top:20%;font-size:clamp(20px,2.45vw,36px)}
+}
+@media(max-width:700px){#flight{font-size:9px}#status{top:20%}}
+#cityMap{position:fixed;inset:0;z-index:11;background:#061c21de;backdrop-filter:blur(9px);display:grid;place-items:center;overflow:auto}
+#cityMap,#cityMap *{touch-action:pan-y}
+#cityMap section{background:#f6f1e7;color:#112d33;width:min(970px,96vw);border-radius:18px;padding:22px;max-height:96dvh;overflow:auto}
+#cityMap h1{margin:0;font-size:38px}
+#cityMap .row{justify-content:space-between}
+#cityMap button{background:#e4e0d6;color:#173c40;min-height:32px;padding:6px 11px;font:800 12px Archivo}
+#cityMap button:hover,#cityMap button.active{background:#143d44;color:var(--lime)}
+#cityMap #travel{background:var(--lime);color:#142e33;padding:12px 20px;font-size:15px}
+#filters{display:flex;gap:5px;margin:12px 0}
+#chart{position:relative;width:100%;aspect-ratio:416/140}
+#plan,#pins{position:absolute;inset:0;width:100%;height:100%}
+#pins button,#here{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:24px;height:24px;min-height:0;padding:0;background:#fff7e8;box-shadow:0 2px 5px #061e2c66;font:11px Mono}
+#pins button.active{background:var(--lime);color:#11373d;outline:2px solid #06212b;z-index:1}
+#here{width:11px;height:11px;pointer-events:none;background:#ff6032;outline:2px solid white;z-index:2;margin-left:11px}
+#destinations{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0}
+#destinations button{justify-content:start;white-space:normal;text-align:left}
+#mission{padding:14px 18px;border-radius:10px;background:#123c42;color:#fff9ed;gap:12px}
+#mission strong{font:italic 800 28px Racer;text-transform:uppercase}
+#tasks{font-size:12px;line-height:1.6}
+#target{font:11px Mono;letter-spacing:.3px;margin-top:7px}
+#mapMenu{width:100%;margin-top:8px}
+.reviewing #mapButton{display:none}
+@media(max-width:760px){
+ #cityMap section{padding:12px}#cityMap h1{font-size:28px}
+ #destinations{grid-template-columns:repeat(3,1fr);max-height:130px;overflow:auto}
+ #cityMap button{padding:5px;font-size:10px}
+ #chart{min-width:680px}#chartWrap{overflow-x:auto;padding:4px;touch-action:pan-x}
+ #chartWrap *{touch-action:pan-x}
+ #mission{flex-wrap:wrap}#mission #travel{width:100%}#tasks{font-size:11px}
+ #target{font-size:9px;position:absolute;top:62px;left:0}
+ #mapButton{position:absolute;top:44px;left:0}
+}
+#hud.flow #touch div:last-child button:not(:last-child),#hud.flow #location,#hud.flow #day,#hud.flow #view,#hud.flow #retry{display:none}
+#ranks{white-space:pre-wrap;background:#10262a;color:#e1ff69;border-radius:10px;padding:12px 16px;font:12px/1.7 Mono;margin:10px 0}
+#menu summary{cursor:pointer}
+#loading h1{font:800 clamp(17px,3vw,24px) Archivo,sans-serif;margin:0 0 12px}
+#loading p{max-width:min(470px,88vw);margin:0 auto 22px;font:16px/1.5 system-ui}
+#loading .brand{font-size:clamp(44px,13vw,72px)}
+#loading small{color:var(--lime)}
+</style></head>
+<body>
+<canvas id="world" aria-label="Casa Rush. Space starts a run or performs a trick. A and D steer. Shift accelerates."></canvas>
+<div id="loading"><div><div class="brand">CASA <span>RUSH</span></div><h1>Free online skateboarding game</h1>
+<p>Ride with Amine along Casablanca’s waterfront. Explore 19 skate spots, grind rails and link flips with parkour vaults to beat your best score.</p>
+<small id="load">Loading Casa Rush…</small><noscript>Enable JavaScript and WebGL 2 to play Casa Rush.</noscript><button id="again" hidden onclick="location.reload()">Try again</button></div></div>
+<div id="hud" hidden>
+<header><div class="row"><div class="brand">CASA <span>RUSH</span></div><button id="location" title="Choose a run"></button></div>
+<div class="tools">
+<button id="mapButton" aria-label="Spot map" title="Spot map (Tab)"><svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg></button>
+<button id="moves" title="Practice a move (H)">Moves</button>
+<button id="pov" hidden>First person</button>
+<button id="dismount" title="Step off or get on (0)" aria-label="Step off or get on"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 2-5 5-1 3 5h5m-8-5-2 7 5 3v5M11 14l-4 6H3"/></svg></button>
+
+<button id="day" title="Daylight or sunset (B)" aria-label="Daylight or sunset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></button>
+<button id="view" title="Camera settings (Shift + C)" aria-controls="lens" aria-expanded="false" aria-label="Camera settings"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="mute" title="Sound (M)" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<button id="retry" title="Retry (R)" aria-label="Retry"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+<button id="pause" title="Pause, routes and controls (Esc)" aria-label="Pause and controls"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
+</div></header>
+<footer><div><div id="speed">0</div><small>km/h <span class="lime" id="pace"></span></small><small id="remaining" hidden></small></div><div id="pts"><small class="lime" id="challenge" hidden></small><div id="flight" hidden></div><div id="score">0</div><small id="best"></small><small id="target"></small></div></footer>
+<div id="start"><button id="push">Push off <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button><small>W push &nbsp; A / D steer &nbsp; Space ollie &nbsp; J flip &nbsp; 2 downhill &nbsp; H controls</small></div>
+<div id="status"></div><div hidden id="prompt"></div><div id="progress"></div>
+<div id="railActions" hidden>
+<button data-rail="KeyG"><kbd>G</kbd>Grind</button><button data-rail="KeyY"><kbd>Y</kbd>Boardslide</button>
+<button id="railJump" data-rail="Space"><kbd>Space</kbd>Ollie</button></div>
+<div id="touch"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button><button data-key="KeyS">Brake</button><button data-key="KeyW">Push</button></div><button id="fast" data-key="KeyX">Fast</button><div><button data-key="KeyG">Grind</button><button data-key="KeyQ">Spin</button><button data-key="KeyJ">Flip</button><button data-key="Space">Ollie</button></div></div>
+</div>
+<aside id="lens" hidden>
+<div class="row"><small class="lime">Camera &amp; graphics</small><button id="lensClose">Done</button></div>
+<div id="angles"></div><div id="lensSliders"></div>
+<label>Render quality<select id="quality"><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>
+<button id="lensReset">Reset camera</button>
+</aside>
+<div id="cityMap" role="dialog" aria-label="Spot map" hidden><section>
+<div class="row"><h1>Spot map</h1><small id="totalStars"></small><button id="mapClose">Close ×</button></div>
+<div id="filters"></div>
+<div id="chartWrap"><div id="chart"><svg id="plan" viewBox="0 0 416 140"></svg><div id="pins"></div><span id="here" title="You are here"></span></div></div>
+<div id="destinations"></div>
+<div id="mission" class="row"><div><strong id="selectedSpot"></strong><small class="lime" id="selectedBest"></small></div><div id="tasks"></div><button id="travel">Start here →</button></div>
+</section></div>
+<div id="menu" hidden><article>
+<small id="summary">Casa Rush · Casablanca</small><h1 id="title">Paused</h1>
+<div id="ranks"></div><button id="mapMenu">Spot map · Tab</button><button id="allMoves">Practice any of the 33 moves</button><details><summary>More routes and controls</summary><nav><button data-route="3">Free skate</button><button data-route="0">Aïn Diab</button><button data-route="1">Atlantic Drop</button><button data-route="2">Parkour</button></nav>
+<div id="spotPicker"><label id="assistLabel"><input checked type="checkbox" id="assist"> Automatic vaults</label><small>Start a new line</small><div id="spots"></div></div>
+
+<button id="stepOff">Step off board · 0</button>
+<dl id="skHelp"><dt>Push / carve / brake</dt><dd>W / A D / S</dd>
+<dt>Fast push / vault</dt><dd>Hold Shift / E</dd>
+<dt>Charge ollie</dt><dd>Hold / in free skate, hold Space on timed runs</dd>
+<dt>Kickflip / heel / shove</dt><dd>J / K / L</dd>
+<dt>Double / varial / 360 flip</dt><dd>O / I / U</dd>
+<dt>Ramp frontflip / backflip</dt><dd>6 / 7</dd>
+<dt>Pump through bowls</dt><dd>Hold Shift</dd>
+<dt>Spin / grab</dt><dd>Q E / X</dd>
+<dt>Grind / boardslide</dt><dd>Tap G / Y</dd>
+<dt>Manual / nose manual</dt><dd>Hold Z / comma</dd>
+<dt>Save spot / retry</dt><dd>F / R</dd>
+<dt>Step off / get on</dt><dd>0</dd>
+<dt>View / orbit</dt><dd>C / drag</dd>
+<dt>Camera settings</dt><dd>Shift + C</dd>
+<dt>Free skate</dt><dd>Home</dd>
+<dt>Change run</dt><dd>1 / 2 / 3</dd>
+</dl>
+<dl hidden id="pkHelp">
+<dt>Run / steer / stop</dt><dd>W / A D / S</dd>
+<dt>First person / rear</dt><dd>V</dd>
+<dt>Next obstacle</dt><dd>E or tap cue</dd>
+<dt>Precision / roll</dt><dd>Space / Shift</dd>
+<dt>Kong / speed / dash / lazy</dt><dd>J K L U</dd>
+<dt>Front / back / side flip</dt><dd>4 / 5 / 6</dd>
+<dt>Gainer / cork</dt><dd>7 / 8</dd>
+<dt>Retry / restart</dt><dd>R / T</dd>
+<dt>Camera / lighting</dt><dd>C / B</dd>
+</dl>
+<details><summary>Controller &amp; right-stick flicks</summary>
+<p>Steer with the left stick. Use the bottom button to push or run, left to jump, right to brake or roll, and top to grab or take the next parkour obstacle.</p>
+<p>Flick down then up to ollie, or up then down to nollie. Down then left or right does a kickflip or heelflip. Up then left or right does a tre flip or shove-it. Hold down or up to manual.</p>
+<p>Bumpers spin. Triggers grind or boardslide. Click the left stick to wallride or the right for boneless. D-pad up changes the camera, down saves a spot.</p>
+<p>On the pier flick up, down, left or right for frontflip, backflip, sideflip or gainer. Click the right stick for cork. Bumpers and triggers select the four vaults.</p>
+</details>
+</details><div class="actions"><button id="restart">Restart run</button><button class="primary" id="resume">Resume</button></div>
+</article></div>
+<div hidden id="guide"><article id="catalog">
+<div class="row"><h1>Move practice</h1><button id="closeGuide">Back</button></div>
+<p>Choose a move to start a new run at its practice spot. Use the key shown or tap the cue. On the pier, E performs the suggested move.</p>
+<label><input id="demo" type="checkbox"> Watch in slow motion first</label>
+<h2>Skateboarding</h2><div id="skMoves" class="movesGrid"></div>
+<h2>Parkour</h2><div id="pkMoves" class="movesGrid"></div>
+</article></div>
+<div hidden id="viewerBar">
+<div class="row"><small id="clipTitle" class="lime">Move preview</small><small id="elapsed"></small></div>
+<input type="range" id="scrub" aria-label="Preview frame" min="0" max="1" step="1" value="0">
+<div class="row"><button id="stepBack" aria-label="Previous frame">◀</button><button id="transport">Pause</button><button id="stepNext" aria-label="Next frame">▶</button>
+<button data-speed=".25">¼×</button><button data-speed=".5">½×</button><button data-speed="1" class="active">1×</button>
+<button id="tripod" aria-pressed="false">Tripod</button><button id="leave">Exit</button></div></div>
+<!--DATA--><script>/*MAIN*/</script><!--NOTICES--></body></html>
