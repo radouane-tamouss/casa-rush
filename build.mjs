@@ -1,6 +1,7 @@
 import {buildSync} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
+import {url,pages,render,sitemap,icons,alternates} from './seo.mjs'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=n=>readFileSync(n,'utf8')
@@ -27,9 +28,11 @@ if(process.argv[3]){
  emit('game.js',js)
  const start=page.lastIndexOf('<script>'),end=page.indexOf('</script>',start)
  if(start<0||end<0)throw Error('Missing game bundle')
- emit('index.html',page.slice(0,start)+'<script defer src="game.js"></script>'+page.slice(end+9))
- const url='https://casarush.vercel.app/'
+ // Search tags belong to the hosted copy, not the offline file.
+ emit('index.html',(page.slice(0,start)+'<script defer src="game.js"></script>'+page.slice(end+9)).replace('<style>',()=>alternates+icons+'\n<style>'))
+ for(const name of pages)emit(name+'.html',render(name))
+ for(const name of ['casa-rush.jpg','favicon.svg','favicon.ico','apple-touch-icon.png'])emit(name,readFileSync('assets/'+name))
  emit('robots.txt','User-agent: *\nAllow: /\nSitemap: '+url+'sitemap.xml\n')
- emit('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+url+'</loc></url></urlset>')
- emit('vercel.json',JSON.stringify({redirects:[{source:'/index.html',destination:'/',permanent:true}]}))
+ emit('sitemap.xml',sitemap(new Date().toISOString().slice(0,10)))
+ emit('vercel.json',JSON.stringify({cleanUrls:true,redirects:[{source:'/index.html',destination:'/',permanent:true}]}))
 }
